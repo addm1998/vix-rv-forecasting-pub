@@ -1,0 +1,16 @@
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+ & Bias & \multicolumn{2}{c}{Ratio to random walk} & \multicolumn{3}{c}{DM (QLIKE) vs.} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-7}
+Forecast & $\overline{RV-F}$ & MSE (var.) & QLIKE & raw VIX & GARCH(1,1) & GJR-GARCH \\
+\midrule
+VIX & $-$3.60 & 0.689 & 0.674 &  & $-0.04$ & $0.09$ \\
+VIX $-$ mean gap & 0.89 & 0.676 & 0.844 & $1.61$ & $2.08^{**}$ & $2.33^{**}$ \\
+VIX $-$ AR gap & 0.77 & 0.681 & 0.824 & $1.69^{*}$ & $2.23^{**}$ & $2.53^{**}$ \\
+\addlinespace
+Random walk & $-$0.02 & 1.000 & 1.000 &  &  &  \\
+GARCH(1,1) & $-$1.11 & 0.717 & 0.676 &  &  &  \\
+GJR-GARCH(1,1) & $-$0.85 & 0.697 & 0.670 &  &  &  \\
+EGARCH(1,1) & $-$0.62 & 0.691 & 0.714 &  &  &  \\
+\bottomrule
+\end{tabular}

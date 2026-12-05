@@ -1,0 +1,29 @@
+\begin{tabular}{@{}l r r r r r r r r@{}}
+\toprule
+ & & Mean & Mean & \multicolumn{5}{c}{Loss ratio to random walk} \\
+\cmidrule(l){5-9}
+Period (forecast origins) & $N$ & $RV$ & VIX & VIX & GARCH & GJR & EGARCH & HAR \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Panel A: QLIKE}} \\
+\quad Pre-2008 & 2,039 & 16.1 & 19.6 & 0.790 & 0.771 & \textbf{0.720} & 0.739 & 1.092 \\
+\quad 2008--2019 & 3,021 & 15.9 & 19.4 & 0.618 & 0.609 & \textbf{0.590} & 0.666 & 0.622 \\
+\quad 2020 onward & 1,674 & 16.9 & 20.8 & \textbf{0.709} & 0.737 & 0.773 & 0.781 & 0.811 \\
+\addlinespace[2pt]
+\quad GFC (Sep 2008--Mar 2009) & 146 & 52.6 & 48.8 & 0.903 & 0.983 & \textbf{0.767} & 1.136 & 1.130 \\
+\quad COVID-19 (Feb 15--May 31, 2020) & 72 & 47.7 & 41.4 & \textbf{0.576} & 0.831 & 0.837 & 0.900 & 0.905 \\
+\quad 2022 bear market (2022) & 251 & 23.7 & 25.6 & \textbf{0.538} & 1.202 & 1.257 & 1.228 & 1.508 \\
+\quad Yen carry unwind (Jul 15--Sep 15, 2024) & 44 & 15.9 & 18.3 & 0.322 & 0.290 & 0.310 & 0.271 & \textbf{0.207} \\
+\quad Tariff shock (Mar--May 2025) & 63 & 26.8 & 24.8 & \textbf{0.707} & 0.937 & 0.840 & 0.726 & 0.967 \\
+\addlinespace
+\multicolumn{9}{@{}l}{\emph{Panel B: MSE (variance)}} \\
+\quad Pre-2008 & 2,039 & 16.1 & 19.6 & 0.835 & 0.824 & 0.621 & \textbf{0.591} & 0.837 \\
+\quad 2008--2019 & 3,021 & 15.9 & 19.4 & 0.896 & 0.895 & \textbf{0.820} & 0.902 & 0.950 \\
+\quad 2020 onward & 1,674 & 16.9 & 20.8 & \textbf{0.577} & 0.622 & 0.643 & 0.595 & 0.615 \\
+\addlinespace[2pt]
+\quad GFC (Sep 2008--Mar 2009) & 146 & 52.6 & 48.8 & 0.873 & 0.925 & \textbf{0.835} & 0.957 & 0.993 \\
+\quad COVID-19 (Feb 15--May 31, 2020) & 72 & 47.7 & 41.4 & \textbf{0.513} & 0.566 & 0.598 & 0.562 & 0.570 \\
+\quad 2022 bear market (2022) & 251 & 23.7 & 25.6 & \textbf{0.841} & 1.062 & 1.176 & 0.951 & 1.152 \\
+\quad Yen carry unwind (Jul 15--Sep 15, 2024) & 44 & 15.9 & 18.3 & 1.392 & 0.762 & 1.057 & 0.628 & \textbf{0.487} \\
+\quad Tariff shock (Mar--May 2025) & 63 & 26.8 & 24.8 & 0.502 & 0.871 & 0.680 & \textbf{0.481} & 0.648 \\
+\bottomrule
+\end{tabular}

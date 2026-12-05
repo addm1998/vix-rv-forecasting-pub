@@ -1,0 +1,175 @@
+<!--
+  Draws each chart the first time its card becomes visible (see
+  dashboard_utils.show for why), and links chart groups: charts sharing a
+  data-group show the same traces, and clicking a legend entry of the group's
+  leader (data-leader) shows or hides that trace in every chart of the group.
+  Included at the end of the page by _quarto.yml.
+-->
+<script>
+(function () {
+  var config = {
+    displaylogo: false,
+    responsive: true,
+    modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d"]
+  };
+  var mini = { displayModeBar: false, responsive: true };
+
+  // Latest trace visibility of each group's leader, by group name.
+  var groupVisible = {};
+
+  function visibility(div) {
+    return div.data.map(function (t) { return t.visible === undefined ? true : t.visible; });
+  }
+
+  function followers(group) {
+    return document.querySelectorAll('.deferred-plot[data-group="' + group + '"]:not([data-leader])');
+  }
+
+  // A small-multiple panel can be expanded to full screen (its card's expand
+  // button). Its chart then has to follow the card's new size, and it shows
+  // its legend, which is hidden at the small size.
+  function watchExpand(div) {
+    var card = div.closest(".bslib-card");
+    if (!card || !("ResizeObserver" in window)) return;
+    var pending = null;
+    new ResizeObserver(function () {
+      clearTimeout(pending);
+      pending = setTimeout(function () {
+        var expanded = card.getAttribute("data-full-screen") === "true";
+        // Resize first, then switch the legend: Plotly keeps a legend
+        // position computed at the old size unless the legend is laid out
+        // again after the resize.
+        Plotly.Plots.resize(div).then(function () {
+          if (!!div._fullLayout.showlegend !== expanded) {
+            Plotly.relayout(div, { showlegend: expanded, "legend.y": 1.02,
+                                   "margin.t": expanded ? 48 : 8 });
+          }
+        });
+      }, 60);
+    }).observe(div);
+  }
+
+  // x-axis sync. `syncing` stops the relayouts this code makes from being
+  // echoed back and forth between the charts.
+  var syncing = false;
+  var groupRange = {};   // last zoom of each group, for charts drawn later
+  function syncX(source, group, ev) {
+    if (syncing || !ev) return;
+    var upd = null;
+    if (ev["xaxis.autorange"]) {
+      upd = { "xaxis.autorange": true };
+    } else if (ev["xaxis.range[0]"] !== undefined) {
+      upd = { "xaxis.range": [ev["xaxis.range[0]"], ev["xaxis.range[1]"]] };
+    } else if (ev["xaxis.range"]) {
+      upd = { "xaxis.range": ev["xaxis.range"] };
+    }
+    if (!upd) return;
+    groupRange[group] = upd;
+    var targets = document.querySelectorAll(
+      '.deferred-plot[data-group="' + group + '"][data-leader], ' +
+      '.deferred-plot[data-syncx="' + group + '"]');
+    syncing = true;
+    var pending = [];
+    targets.forEach(function (t) {
+      if (t !== source && t.dataset.drawn) pending.push(Plotly.relayout(t, upd));
+    });
+    Promise.all(pending).then(function () { syncing = false; }, function () { syncing = false; });
+  }
+
+  function draw(div) {
+    if (div.dataset.drawn) return;
+    var spec = JSON.parse(document.getElementById(div.id + "-spec").textContent);
+    var group = div.dataset.group;
+    var isLeader = !!div.dataset.leader;
+    // A follower drawn after the leader changed takes the leader's state.
+    if (group && !isLeader && groupVisible[group]) {
+      spec.data.forEach(function (t, i) { t.visible = groupVisible[group][i]; });
+    }
+    var range = div.dataset.syncx && groupRange[group];
+    if (range && range["xaxis.range"]) {
+      spec.layout.xaxis = Object.assign({}, spec.layout.xaxis,
+                                        { range: range["xaxis.range"], autorange: false });
+    }
+    var isMini = !!div.dataset.mini;
+    Plotly.newPlot(div, spec.data, spec.layout, group && !isLeader || isMini ? mini : config).then(function () {
+      div.dataset.drawn = "1";
+      if (isMini) watchExpand(div);
+      if (group && isLeader) {
+        groupVisible[group] = visibility(div);
+        div.on("plotly_restyle", function () {
+          var vis = visibility(div);
+          groupVisible[group] = vis;
+          followers(group).forEach(function (f) {
+            if (f.dataset.drawn) Plotly.restyle(f, { visible: vis });
+          });
+        });
+      }
+      // Charts marked data-syncx share their group's time axis: zooming or
+      // panning one moves the others (both ways).
+      if (group && (isLeader || div.dataset.syncx)) {
+        div.on("plotly_relayout", function (ev) { syncX(div, group, ev); });
+      }
+    });
+  }
+
+  // Turn each small-multiple panel (data-expandable) into a bslib card with
+  // the same "Expand" button Quarto puts on its own cards. Done here, not in
+  // the page source, because Quarto treats an output that already contains
+  // bslib cards as finished cards and would drop the card holding the grid.
+  var EXPAND_BUTTON =
+    '<bslib-tooltip placement="auto" bsoptions="[]" data-require-bs-version="5">' +
+    '<template>Expand</template><span class="bslib-full-screen-enter badge rounded-pill">' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="height:1em;width:1em;" ' +
+    'aria-hidden="true" role="img"><path d="M20 5C20 4.4 19.6 4 19 4H13C12.4 4 12 3.6 12 3C12 ' +
+    '2.4 12.4 2 13 2H21C21.6 2 22 2.4 22 3V11C22 11.6 21.6 12 21 12C20.4 12 20 11.6 20 11V5ZM4 ' +
+    '19C4 19.6 4.4 20 5 20H11C11.6 20 12 20.4 12 21C12 21.6 11.6 22 11 22H3C2.4 22 2 21.6 2 ' +
+    '21V13C2 12.4 2.4 12 3 12C3.6 12 4 12.4 4 13V19Z"></path></svg></span></bslib-tooltip>';
+
+  function makeExpandable() {
+    var panels = document.querySelectorAll(".mini[data-expandable]");
+    if (!panels.length || !window.bslib || !window.bslib.Card) return;
+    panels.forEach(function (el) {
+      el.classList.add("bslib-card");
+      el.setAttribute("data-bslib-card-init", "");
+      el.setAttribute("data-full-screen", "false");
+      el.insertAdjacentHTML("beforeend", EXPAND_BUTTON);
+    });
+    window.bslib.Card.initializeAllCards();
+  }
+
+  function init() {
+    makeExpandable();
+    var plots = document.querySelectorAll(".deferred-plot");
+    if (!("IntersectionObserver" in window)) {
+      plots.forEach(draw);
+      return;
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting && entry.boundingClientRect.width > 0) {
+          draw(entry.target);
+          observer.unobserve(entry.target);
+        }
+      });
+    });
+    plots.forEach(function (p) { observer.observe(p); });
+  }
+
+  // Wait for the web fonts (Inter, JetBrains Mono) before the first draw:
+  // Plotly sizes legends and labels with the font present at draw time, so
+  // drawing with a fallback font would leave labels mis-sized after the swap.
+  function start() {
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(init, init);
+    } else {
+      init();
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+})();
+</script>

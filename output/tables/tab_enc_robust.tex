@@ -1,0 +1,20 @@
+\begin{tabular}{@{}l r r r r r r r r@{}}
+\toprule
+ & \multicolumn{5}{c}{Panel A: non-overlapping windows ($N=321$)} & \multicolumn{3}{c}{Panel B: $p$ ($b_F{=}0$) by subsample} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-9}
+ & \multicolumn{3}{c}{Levels} & \multicolumn{2}{c}{Logs} & & & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+Return-based forecast $F$ & $b_{\mathrm{VIX}}$ & $b_F$ & $p$ ($b_F{=}0$) & $b_F$ & $p$ ($b_F{=}0$) & Pre-2008 & 2008--2019 & 2020 on \\
+\midrule
+Random walk & 0.839 & 0.112 & 0.245 & 0.075 & 0.300 & 0.784 & 0.090 & 0.652 \\
+ & (0.144) & (0.097) & & (0.073) & & & & \\
+GARCH(1,1) & 0.701 & 0.279 & 0.067 & 0.200 & 0.059 & 0.698 & 0.095 & 0.031 \\
+ & (0.129) & (0.152) & & (0.106) & & & & \\
+GJR-GARCH(1,1) & 0.520 & 0.474 & 0.013 & 0.294 & 0.004 & 0.036 & 0.036 & 0.010 \\
+ & (0.146) & (0.191) & & (0.102) & & & & \\
+EGARCH(1,1) & 0.660 & 0.425 & 0.018 & 0.223 & 0.034 & 0.058 & 0.052 & 0.081 \\
+ & (0.126) & (0.180) & & (0.105) & & & & \\
+HAR-RV & 0.837 & 0.161 & 0.149 & 0.143 & 0.148 & 0.569 & 0.104 & 0.269 \\
+ & (0.115) & (0.112) & & (0.099) & & & & \\
+\bottomrule
+\end{tabular}

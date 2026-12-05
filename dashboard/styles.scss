@@ -1,0 +1,561 @@
+/*-- scss:defaults --*/
+// "Volatility desk": a dark research-terminal look on top of Bootstrap's
+// darkly theme.
+//
+// SINGLE SOURCE OF COLOR. Every `$name: #rrggbb;` line in this block is also
+// read by code/dashboard_utils.py (function `scss_tokens`), which uses the
+// same values for the Plotly charts. Change a color here and both the page
+// and the charts follow. Known exceptions, set where they are used: the
+// HAR-RV coefficient ramp and the heatmap ramp in index.qmd, and a few
+// translucent rgba() fills derived from these colors.
+
+// Surfaces, from the page background up to raised elements (three steps).
+$surface-0: #0c0d0f;
+$surface-1: #141619;
+$surface-2: #1b1e22;
+$surface-3: #23272c;
+$hairline: #262a2f;
+$grid: #2a2e34;
+
+// Text inks: primary, secondary, muted (all >= 4.5:1 on $surface-1).
+$ink: #eef0f2;
+$ink-2: #b9bec6;
+$ink-muted: #80868f;
+$accent: #6da7ec;
+
+// One color per forecast, fixed on every page (color follows the model, never
+// its rank). Dark-mode steps of the validated reference palette in the
+// dataviz guidelines: realized, VIX and GJR-GARCH (the three lines shown
+// together most often) take the first three slots, which stay distinguishable
+// for color-blind readers. The random walk is a neutral gray.
+$c-rv21-fwd: #d95926;     // realized volatility (orange)
+$c-f-vix: #3987e5;        // VIX (blue)
+$c-f-gjr: #199e70;        // GJR-GARCH (aqua)
+$c-f-comb-eq: #d55181;    // equal-weight combination (magenta)
+$c-f-garch: #9085e9;      // GARCH (violet)
+$c-f-egarch: #c98500;     // EGARCH (yellow)
+$c-f-har: #e66767;        // HAR-RV (red)
+$c-f-comb-w: #0ca30c;     // real-time-weight combination (green)
+$c-f-rw: #8a8983;         // random walk (gray benchmark)
+$c-f-vix-adj: #86b6ef;    // VIX variants (lighter blues)
+$c-f-vix-ar: #5598e7;
+
+// Bootstrap variables.
+$body-bg: $surface-0;
+$body-color: $ink;
+$card-bg: $surface-1;
+$card-cap-bg: $surface-1;
+$card-border-color: $hairline;
+$card-border-radius: 12px;
+$border-color: $hairline;
+$link-color: $accent;
+$navbar-bg: $surface-0;
+$font-family-sans-serif: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+$font-family-monospace: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+// darkly imports its own web font (Lato) through this variable. Point it at
+// the two faces the dashboard actually uses instead, so they load on every
+// machine rather than falling back to system fonts.
+$web-font-path: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap";
+
+/*-- scss:rules --*/
+body {
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+// ---- Navbar: title, meta line, quiet page links with an accent rule.
+.quarto-dashboard .navbar {
+  border-bottom: 1px solid $hairline;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+.quarto-dashboard .navbar-title-text a {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: $ink !important;
+}
+.quarto-dashboard .navbar-author {
+  color: $ink-muted;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+.quarto-dashboard .navbar .nav-link {
+  color: $ink-2;
+  font-weight: 500;
+  font-size: 0.9rem;
+  border-bottom: 2px solid transparent;
+}
+.quarto-dashboard .navbar .nav-link:hover {
+  color: $ink;
+}
+.quarto-dashboard .navbar .nav-link.active {
+  color: $ink !important;
+  background: transparent !important;
+  border-bottom-color: $accent;
+}
+
+// ---- Cards: hairline border, soft top highlight, quiet header.
+.quarto-dashboard .card {
+  border: 1px solid $hairline;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 120px), $surface-1;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.quarto-dashboard .card-header {
+  color: $ink;
+  background: transparent;
+  border-bottom: 1px solid $hairline;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  padding: 0.6rem 0.9rem;
+}
+
+// ---- Tabs inside a card row: a segmented control instead of Bootstrap tabs.
+.quarto-dashboard .card .nav-tabs,
+.quarto-dashboard .tabset .nav-tabs {
+  border-bottom: 1px solid $hairline;
+  gap: 0.25rem;
+}
+.quarto-dashboard .nav-tabs .nav-link {
+  color: $ink-2;
+  border: none;
+  border-radius: 8px 8px 0 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+.quarto-dashboard .nav-tabs .nav-link.active {
+  color: $ink;
+  background: $surface-2;
+  box-shadow: inset 0 -2px 0 $accent;
+}
+
+// ---- Value boxes: raised tile, small muted icon, big monospaced number.
+.quarto-dashboard .bslib-value-box {
+  background: linear-gradient(160deg, $surface-2, $surface-1) !important;
+  border: 1px solid $hairline;
+  color: $ink !important;
+  border-top: 2px solid $accent;
+}
+.quarto-dashboard .bslib-value-box .value-box-value {
+  font-family: $font-family-monospace;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.quarto-dashboard .bslib-value-box .value-box-title {
+  color: $ink-2;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.quarto-dashboard .bslib-value-box .value-box-showcase {
+  color: $ink-muted;
+  opacity: 0.7;
+}
+
+// ---- Result tables: tabular digits, recessive rules, encodings in cells.
+.num-table {
+  font-size: 0.82rem;
+  margin-bottom: 0;
+  --bs-table-bg: transparent;
+  --bs-table-hover-bg: rgba(255, 255, 255, 0.03);
+}
+.num-table th,
+.num-table td {
+  border-color: $hairline !important;
+  padding: 0.34rem 0.6rem;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.num-table td {
+  text-align: right;
+  font-family: $font-family-monospace;
+  font-variant-numeric: tabular-nums;
+  color: $ink-2;
+}
+.num-table thead th {
+  text-align: right;
+  color: $ink-muted;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: bottom;
+  white-space: normal;
+}
+.num-table tbody th {
+  text-align: left;
+  font-weight: 500;
+  color: $ink;
+}
+.num-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+// Best value in a column: brighter ink, heavier weight, a small marker.
+.num-table td.best {
+  color: $ink;
+  font-weight: 600;
+}
+.num-table td.best::before {
+  content: "▸ ";
+  color: $accent;
+}
+// In-cell bar: the number sits on a thin bar whose length is the value
+// relative to the column's largest value.
+.num-table td.bar {
+  background-image: linear-gradient(90deg, rgba(109, 167, 236, 0.22), rgba(109, 167, 236, 0.22));
+  background-repeat: no-repeat;
+  background-position: right 0.25rem bottom 0.22rem;
+  background-size: calc(var(--w, 0) * (100% - 0.5rem)) 3px;
+}
+// Significance badges: neutral ink with text, the level shown by fill and
+// outline (red/green are model colors here, so they never mean "significant").
+.pbadge {
+  display: inline-block;
+  min-width: 4.4em;
+  padding: 0.02rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  text-align: center;
+  border: 1px solid transparent;
+}
+.pbadge.p1 {
+  background: $ink;
+  color: $surface-0;
+  font-weight: 600;
+}
+.pbadge.p5 {
+  border-color: $ink-2;
+  color: $ink;
+}
+.pbadge.p10 {
+  border: 1px dashed $ink-muted;
+  color: $ink-2;
+}
+.pbadge.pns {
+  color: $ink-muted;
+}
+
+// Text blocks inside cards keep their natural height (Quarto makes them
+// flexible fill items, which squeezes them on top of each other); the card
+// body scrolls instead.
+.card-body > .findings,
+.card-body > .note,
+.card-body > p,
+.cell-output-display > .table-responsive,
+.cell-output-display > .note {
+  flex: 0 0 auto !important;
+}
+.cell-output-display:has(> .table-responsive) {
+  overflow-y: auto;
+}
+.card-body > .findings {
+  font-size: 0.93rem;
+}
+.card-body p {
+  color: $ink-2;
+}
+.card-body p strong {
+  color: $ink;
+}
+
+// Several tables stacked in one card (dashboard_utils.stack).
+.stack .stack-title {
+  color: $ink-muted;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 1.2rem 0 0.45rem;
+}
+.stack .stack-title:first-child {
+  margin-top: 0;
+}
+.cell-output-display > .stack {
+  flex: 0 0 auto !important;
+}
+.cell-output-display:has(> .stack) {
+  overflow-y: auto;
+}
+
+// Notes under tables and charts.
+.note {
+  color: $ink-muted;
+  font-size: 0.79rem;
+  margin-top: 0.5rem;
+  line-height: 1.45;
+}
+.findings li {
+  margin-bottom: 0.5rem;
+  color: $ink-2;
+}
+.findings li::marker {
+  color: $accent;
+}
+.findings strong {
+  color: $ink;
+  font-weight: 600;
+}
+.findings code {
+  color: $ink;
+}
+
+// ---- Small multiples (dashboard_utils.multiples): at most three charts per
+// row, each in its own card with Quarto's expand button.
+.multiples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+  width: 100%;
+}
+.multiples .mini {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: $surface-2;
+  border: 1px solid $hairline;
+  border-radius: 10px;
+  box-shadow: none;
+  margin: 0;
+  min-width: 0;
+}
+.multiples .mini .mini-head {
+  padding: 0.6rem 0.75rem 0.1rem;
+}
+// Quarto marks every div of an output as a flexible "fill" item; the panel
+// header keeps its natural height so only the chart grows when expanded.
+.multiples .mini .mini-head,
+.multiples .mini .mini-head > * {
+  flex: 0 0 auto !important;
+}
+.multiples .mini .mini-head,
+.multiples .mini .mini-title,
+.multiples .mini .mini-sub {
+  display: block !important;
+}
+// Expand button: shown on hover, bottom-right, like on Quarto's own cards
+// (bslib's own show-on-hover rule only targets elements with the `card`
+// class, which the panels cannot carry; see dashboard_utils.multiples).
+.multiples .mini .bslib-full-screen-enter {
+  right: 0.4rem;
+  bottom: 0.4rem;
+}
+.multiples .mini[data-full-screen="false"]:hover > * > .bslib-full-screen-enter {
+  display: block;
+}
+.bslib-has-full-screen .multiples .mini:hover > * > .bslib-full-screen-enter {
+  display: none;
+}
+.multiples .mini .mini-body {
+  padding: 0.2rem 0.4rem 0.4rem;
+  flex: 1 1 auto;
+}
+.multiples .mini-title {
+  color: $ink;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.multiples .mini-sub {
+  color: $ink-muted;
+  font-size: 0.74rem;
+  font-weight: 400;
+  margin-top: 0.1rem;
+}
+.multiples .mini-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.8rem;
+  margin-top: 0.3rem;
+  font-family: $font-family-monospace;
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: $ink-2;
+}
+.multiples .mini-stats .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+  vertical-align: 1px;
+}
+// Expanded (full-screen) panel: bslib's full-screen geometry (restated here
+// because `.multiples .mini` sets position: relative, which would win), the
+// page's card surface and bigger type.
+.multiples .mini[data-full-screen="true"] {
+  position: fixed;
+  inset: 3.5rem 1rem 1rem;
+  width: auto;
+  height: auto;
+  z-index: 1070;
+  background: $surface-1;
+}
+.multiples .mini[data-full-screen="true"] .mini-title {
+  font-size: 1.05rem;
+}
+.cell-output-display > .multiples {
+  flex: 0 0 auto !important;
+}
+@media (max-width: 991.98px) {
+  .multiples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 575.98px) {
+  .multiples {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ---- Overview verdict and stat tiles (dashboard_utils.verdict / stat_tile).
+.verdict {
+  padding: 0.3rem 0.2rem 0.2rem;
+}
+.verdict-headline {
+  color: $ink;
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.verdict .verdict-sub {
+  color: $ink-2;
+  font-size: 0.95rem;
+  max-width: 62rem;
+  margin: 0.4rem 0 1rem;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+.tile {
+  background: linear-gradient(160deg, $surface-2, $surface-1);
+  border: 1px solid $hairline;
+  border-top: 2px solid $accent;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tile-kicker {
+  color: $ink-2;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tile-value {
+  color: $ink;
+  font-family: $font-family-monospace;
+  font-size: 2.1rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin-top: 0.2rem;
+}
+.tile-label {
+  color: $ink-2;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  margin-top: 0.15rem;
+}
+.tile-chart {
+  margin-top: 0.5rem;
+}
+.tile-sample {
+  color: $ink-muted;
+  font-size: 0.72rem;
+  border-top: 1px solid $hairline;
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+}
+.cell-output-display > .verdict {
+  flex: 0 0 auto !important;
+}
+@media (max-width: 991.98px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ---- About: the replication pipeline as a row of steps joined by arrows
+// (a column on narrow screens).
+.pipeline {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1.6rem;
+  margin: 0.4rem 0 0.2rem;
+  padding: 0;
+}
+.pipe-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  background: $surface-2;
+  border: 1px solid $hairline;
+  border-top: 2px solid $grid;
+  border-radius: 10px;
+  padding: 0.7rem 0.75rem;
+  min-width: 0;
+}
+.pipe-step.pipe-data,
+.pipe-step.pipe-out {
+  border-top-color: $accent;
+}
+.pipe-step:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -1.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: $ink-2;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.pipe-kicker {
+  color: $ink-muted;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pipe-name {
+  color: $ink;
+  font-size: 0.86rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pipe-name code {
+  color: $ink;
+  background: transparent;
+  padding: 0;
+  font-size: 0.82rem;
+}
+.pipe-what {
+  color: $ink-2;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.pipe-what code {
+  font-size: 0.74rem;
+}
+@media (max-width: 1199.98px) {
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.4rem;
+  }
+  .pipe-step:not(:last-child)::after {
+    content: "↓";
+    right: auto;
+    left: 50%;
+    top: auto;
+    bottom: -1.3rem;
+    transform: translateX(-50%);
+  }
+}
+

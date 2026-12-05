@@ -1,0 +1,14 @@
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+ & Mean & Bias & MSE & MSE & QLIKE & \multicolumn{2}{c}{Ratio to random walk} \\
+\cmidrule(l){7-8}
+Forecast & forecast & $\overline{RV-F}$ & (vol.) & (var., $\times10^3$) & & MSE (var.) & QLIKE \\
+\midrule
+VIX & 19.82 & $-$3.60 & 65.1 & 349.0 & 0.320 & 0.689 & 0.674 \\
+Random walk & 16.24 & $-$0.02 & 73.6 & 506.6 & 0.475 & 1.000 & 1.000 \\
+GARCH(1,1) & 17.33 & $-$1.11 & 58.0 & 363.1 & 0.321 & 0.717 & 0.676 \\
+GJR-GARCH(1,1) & 17.07 & $-$0.85 & 53.9 & 353.1 & 0.318 & 0.697 & 0.670 \\
+EGARCH(1,1) & 16.84 & $-$0.62 & 55.7 & 350.0 & 0.339 & 0.691 & 0.714 \\
+HAR-RV & 17.64 & $-$1.42 & 63.0 & 369.8 & 0.359 & 0.730 & 0.756 \\
+\bottomrule
+\end{tabular}

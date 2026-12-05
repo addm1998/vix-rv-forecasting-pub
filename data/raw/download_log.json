@@ -1,0 +1,32 @@
+{
+  "retrieved_local": "2026-10-02T20:10:04-06:00",
+  "files": {
+    "vix": {
+      "provider": "FRED, Federal Reserve Bank of St. Louis",
+      "series_id": "VIXCLS",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS&cosd=1990-01-02&coed=2026-09-30",
+      "file": "fred_vixcls.csv",
+      "sha256": "bf2e61587ed572a59df8569e267a57c70598e7d68352731e1cf3a8f0d0ac241b"
+    },
+    "usrec": {
+      "provider": "FRED, Federal Reserve Bank of St. Louis",
+      "series_id": "USREC",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USREC&cosd=1989-01-01&coed=2026-09-30",
+      "file": "fred_usrec.csv",
+      "sha256": "2a8fff62f2c387351d9e57b3b33582cf84b77f7d0b617836a7e3dafe6a4bdbfe"
+    },
+    "spx": {
+      "provider": "Yahoo Finance via yfinance 1.7.0",
+      "series_id": "^GSPC",
+      "url": "https://finance.yahoo.com/quote/%5EGSPC/history/",
+      "request": {
+        "start": "1989-11-01",
+        "end_exclusive": "2026-10-01",
+        "interval": "1d",
+        "auto_adjust": false
+      },
+      "file": "yahoo_gspc.csv",
+      "sha256": "2246fc4211cc22b49d4bc06347dc8ff9e63cf360f5aa023cb8d4820099622a7a"
+    }
+  }
+}

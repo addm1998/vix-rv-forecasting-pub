@@ -1,0 +1,25 @@
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+ & \multicolumn{3}{c}{Calm regime} & \multicolumn{3}{c}{Stressed regime} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & QLIKE & \multicolumn{2}{c}{Ratio to RW} & QLIKE & \multicolumn{2}{c}{Ratio to RW} \\
+\cmidrule(lr){3-4}\cmidrule(l){6-7}
+Forecast & & QLIKE & MSE & & QLIKE & MSE \\
+\midrule
+VIX & 0.344 & 0.591 & 0.985 & 0.295 & 0.812 & 0.646 \\
+VIX $-$ mean gap & 0.507 & 0.871 & 0.984 & 0.290 & 0.799 & 0.632 \\
+Random walk & 0.582 & 1.000 & 1.000 & 0.363 & 1.000 & 1.000 \\
+GARCH(1,1) & 0.356 & 0.612 & 0.979 & 0.284 & 0.782 & 0.679 \\
+GJR-GARCH(1,1) & 0.369 & 0.635 & 0.985 & 0.264 & 0.727 & 0.655 \\
+EGARCH(1,1) & 0.397 & 0.683 & 0.994 & 0.279 & 0.767 & 0.647 \\
+HAR-RV & 0.399 & 0.687 & 1.013 & 0.316 & 0.871 & 0.689 \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Regime-specific DM statistics, VIX vs.\ B (negative: VIX more accurate)}} \\
+B & QLIKE & MSE & & QLIKE & MSE & \\
+\quad Random walk & $-3.34^{***}$ & $-0.69$ & & $-2.09^{**}$ & $-1.47$ & \\
+\quad GARCH(1,1) & $-0.42$ & $0.36$ & & $0.51$ & $-0.65$ & \\
+\quad GJR-GARCH(1,1) & $-0.67$ & $0.02$ & & $1.27$ & $-0.11$ & \\
+\quad EGARCH(1,1) & $-1.39$ & $-0.53$ & & $0.71$ & $-0.02$ & \\
+\quad HAR-RV & $-2.65^{***}$ & $-1.99^{**}$ & & $-0.82$ & $-1.06$ & \\
+\bottomrule
+\end{tabular}

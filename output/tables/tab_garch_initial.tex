@@ -1,0 +1,31 @@
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+ & GARCH(1,1) & GJR-GARCH(1,1) & EGARCH(1,1) \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Panel A: estimates, AR(1) mean (the forecasting models)}} \\
+$\mu$ (constant, \%) & 0.055 & 0.040 & 0.036 \\
+ & (0.015) & (0.014) & (0.015) \\
+$\phi$ (AR(1) in the mean) & 0.047 & 0.061 & 0.052 \\
+ & (0.021) & (0.022) & (0.022) \\
+$\omega$ & 0.005 & 0.010 & $-$0.003 \\
+ & (0.003) & (0.006) & (0.004) \\
+$\alpha$ (ARCH) & 0.051 & 0.015 & 0.126 \\
+ & (0.017) & (0.008) & (0.029) \\
+$\gamma$ (asymmetry) & -- & 0.091 & $-$0.078 \\
+ &  & (0.040) & (0.023) \\
+$\beta$ (GARCH) & 0.944 & 0.928 & 0.982 \\
+ & (0.018) & (0.027) & (0.008) \\
+\midrule
+Log-likelihood & $-$2,995.6 & $-$2,975.8 & $-$2,966.8 \\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Panel B: choice of the mean equation}} \\
+BIC, constant mean & 6,032.1 & 6,003.3 & 5,983.6 \\
+BIC, AR(1) mean & 6,030.4 & 5,998.6 & 5,980.5 \\
+BIC, AR(2) mean & 6,035.5 & 6,002.9 & 5,983.7 \\
+Ljung--Box $Q(10)$ on $z_t$, constant mean: $p$ & 0.004 & 0.005 & 0.009 \\
+Ljung--Box $Q(10)$ on $z_t$, AR(1) mean: $p$ & 0.073 & 0.118 & 0.144 \\
+Ljung--Box $Q(10)$ on $z_t$, AR(2) mean: $p$ & 0.079 & 0.131 & 0.118 \\
+Ljung--Box $Q(10)$ on $z_t^2$, constant mean: $p$ & 0.812 & 0.964 & 0.978 \\
+Ljung--Box $Q(10)$ on $z_t^2$, AR(1) mean: $p$ & 0.786 & 0.976 & 0.982 \\
+\bottomrule
+\end{tabular}

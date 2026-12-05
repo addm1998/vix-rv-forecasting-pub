@@ -1,0 +1,786 @@
+---
+title: "VIX vs GARCH, S&P 500 volatility forecasts"
+author: "All Diaz · ECON 5371 · UTEP · Fall 2026"
+---
+
+```{python}
+#| include: false
+# =============================================================================
+# dashboard/index.qmd -- Quarto dashboard for the VIX vs GARCH project.
+# Read-only: every number and chart comes from files written by
+# code/01_data_memo.py ... code/05_combination.py. No model is estimated here.
+# Helpers (loading, labels, chart style) live in code/dashboard_utils.py;
+# colors live in dashboard/styles.scss (read by dashboard_utils).
+#
+# Layout: most pages scroll, so each page can hold several charts. Long time
+# series are followed by small multiples of the paper's five stress episodes
+# (zoomed views), instead of zoom buttons.
+# =============================================================================
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from IPython.display import HTML
+from plotly.subplots import make_subplots
+from scipy import stats
+
+# Find the repository root by its marker file (same rule as the scripts), then
+# make code/ importable so the dashboard reuses the project's own definitions.
+_here = Path.cwd().resolve()
+ROOT = next(p for p in [_here, *_here.parents] if (p / ".project-root").exists())
+sys.path.insert(0, str(ROOT / "code"))
+
+import dashboard_utils as du  # noqa: E402
+
+# The paper's numbers, as printed in the paper (from the LaTeX macro files).
+M = du.load_macros()
+
+# Data and forecasts. Rounded to 3 decimals before plotting: invisible on the
+# charts, and it keeps the page small.
+panel = du.load_panel().round(3)
+fc = du.load_forecasts().round(3)
+comb = du.load_combination().round(3)
+recessions = du.recession_spans()
+EPS = du.episodes()                       # stress episodes with padded windows
+sub = du.load_table("tab_subsample")      # losses by period and episode
+
+CORE = ["f_vix", "f_rw", "f_garch", "f_gjr", "f_egarch", "f_har"]
+RETURN_BASED = ["f_garch", "f_gjr", "f_egarch", "f_har"]
+LABEL_TO_KEY = {v: k for k, v in du.MODEL_LABELS.items() if k in CORE}
+```
+
+# Overview
+
+## Row {height="max-content"}
+
+```{python}
+# The answer first: one line, one sentence, and three tiles with the evidence.
+# Every number is a paper macro; each tile names its evaluation sample.
+
+# Tile 1, the tie: QLIKE Diebold-Mariano statistics of the VIX against each
+# GARCH-family model. All three sit inside the +-1.96 band (no rejection).
+dm = du.load_table("tab_dm")
+pairs = ["f_garch", "f_gjr", "f_egarch"]
+dm_stat = [dm.loc[f"VIX vs {du.MODEL_LABELS[k]}", "qlike_dm"] for k in pairs]
+f1 = go.Figure()
+f1.add_vrect(x0=-1.96, x1=1.96, fillcolor=du.SHADE, line_width=0, layer="below")
+f1.add_vline(x=0, line=dict(color=du.INK_MUTED, width=1))
+f1.add_trace(go.Scatter(
+    x=dm_stat, y=[du.MODEL_LABELS[k].replace("(1,1)", "") for k in pairs], mode="markers+text",
+    marker=dict(size=11, color=[du.MODEL_COLORS[k] for k in pairs], line=dict(color=du.SURFACE, width=2)),
+    text=[du.fmt(v, 2) for v in dm_stat], textposition="middle right",
+    textfont=dict(family=du.MONO, size=10, color=du.INK_2),
+    hovertemplate="VIX vs %{y}: DM %{x:.2f}<extra></extra>"))
+du.tile_layout(f1)
+f1.update_xaxes(range=[-3.2, 3.2], tickvals=[-1.96, 0, 1.96], ticktext=["−1.96", "0", "1.96"])
+f1.update_yaxes(showgrid=False, autorange="reversed")
+
+# Tile 2, the VIX runs high: distribution of VIX minus realized volatility over
+# the same forecast origins as the paper's bias (its mean is the 3.60 quoted).
+gap = (fc["f_vix"] - fc["rv21_fwd"]).dropna()
+f2 = go.Figure(go.Histogram(
+    x=du.vals(gap), xbins=dict(start=-40, end=40, size=1), histnorm="percent",
+    marker=dict(color=du.MODEL_COLORS["f_vix"], line=dict(width=0)), opacity=0.8,
+    hovertemplate="VIX − realized %{x}: %{y:.1f}% of days<extra></extra>"))
+f2.add_vline(x=0, line=dict(color=du.INK_MUTED, width=1))
+f2.add_vline(x=gap.mean(), line=dict(color=du.INK, width=1.5, dash="dash"))
+du.tile_layout(f2)
+f2.update_xaxes(range=[-25, 25], ticksuffix=" pts")
+f2.update_yaxes(showticklabels=False, showgrid=False)
+
+# Tile 3, so average them: QLIKE loss of the VIX and of the equal-weight
+# VIX + GJR-GARCH average over the combination sample.
+ct = du.load_table("tab_combination")
+q = [ct.loc["f_vix", "qlike"], ct.loc["f_comb_eq", "qlike"]]
+f3 = go.Figure(go.Bar(
+    x=q, y=["VIX", "VIX + GJR"], orientation="h",
+    marker=dict(color=[du.MODEL_COLORS["f_vix"], du.MODEL_COLORS["f_comb_eq"]], line=dict(width=0)),
+    text=[du.fmt(v, 3) for v in q], textposition="outside",
+    textfont=dict(family=du.MONO, size=10, color=du.INK_2),
+    hovertemplate="%{y}: QLIKE %{x:.3f}<extra></extra>"))
+du.tile_layout(f3)
+f3.update_xaxes(range=[0, max(q) * 1.25], showticklabels=False, showgrid=False)
+f3.update_yaxes(showgrid=False, autorange="reversed")
+f3.update_layout(bargap=0.45)
+
+du.verdict(
+    "A statistical tie.",
+    f"Over {M['nOOS']} daily forecasts, the VIX predicts next-month S&P 500 volatility about as "
+    "well as GARCH-type models that use only past returns. Each forecast carries information the "
+    "other lacks, so an equal-weight average of the VIX and GJR-GARCH beats the VIX alone.",
+    [du.stat_tile("A statistical tie", M["dmQlikePVixEgarch"],
+                  "Smallest Diebold–Mariano p-value, VIX vs GARCH, GJR-GARCH and EGARCH (QLIKE). "
+                  "All three statistics sit inside the ±1.96 band.",
+                  f"Full sample · {M['nOOS']} daily forecasts", f1),
+     du.stat_tile("The VIX runs high", f"+{M['overpredVix']} pts",
+                  "Average amount by which the VIX exceeds the volatility that follows (the "
+                  "variance risk premium). Dashed line: the mean.",
+                  f"Full sample · {M['nOOS']} daily forecasts", f2),
+     du.stat_tile("Combine them", f"−{M['cGainQlikeCombEq']}%",
+                  "QLIKE loss of the equal-weight VIX + GJR-GARCH average relative to the VIX "
+                  f"(Diebold–Mariano {M['cDmQlikePCombEqVix']}).",
+                  f"Combination sample · {M['combN']} forecasts from {M['combFirst']}", f3)])
+```
+
+## Row {height="470px"}
+
+### Column {width=38%}
+
+::: {.card title="What the project finds"}
+**Question.** The VIX is the options market's forecast of S&P 500 volatility over the next 30 days. Does it predict the volatility that actually follows (over the next 21 trading days) better than models that only use past returns: GARCH, GJR-GARCH and EGARCH with an AR(1) mean, and HAR-RV?
+
+::: {.findings}
+- **Design.** `{python} M["nOOS"]` daily forecasts from `{python} M["oosStart"]` to `{python} M["oosEnd"]`. Every model is re-estimated on past data only (rolling 2,500-day window).
+- **A statistical tie.** No Diebold–Mariano test of the VIX against GARCH, GJR-GARCH or EGARCH rejects equal accuracy (smallest `{python} M["dmQlikePVixEgarch"]`). The lowest QLIKE loss belongs to `{python} M["bestQlike"]` (`{python} M["qlikeGjr"]` vs `{python} M["qlikeVix"]` for the VIX).
+- **Everything beats the random walk** under QLIKE. HAR-RV is significantly less accurate than the VIX (`{python} M["dmQlikePVixHar"]`) and GJR-GARCH (`{python} M["dmQlikePGjrHar"]`).
+- **The VIX runs high.** It overpredicts realized volatility by `{python} M["overpredVix"]` points on average (the variance risk premium).
+- **Each forecast knows something the other does not.** In encompassing regressions GJR-GARCH adds information the VIX lacks (`{python} M["encPfGjr"]`).
+- **Encompassing forecast.** An equal-weight average of the VIX and GJR-GARCH cuts QLIKE loss by `{python} M["cGainQlikeCombEq"]`% relative to the VIX (DM `{python} M["cDmQlikeCombEqVix"]`, `{python} M["cDmQlikePCombEqVix"]`). It is also lower than GJR-GARCH's, though not significantly (`{python} M["cDmQlikePCombEqGjr"]`). Estimated real-time weights do not beat equal weights.
+:::
+
+::: {.note}
+Combination results use the origins from `{python} M["combFirst"]` on (`{python} M["combN"]` origins), the first date with three years of past forecasts for the real-time weights. Over that sample the VIX's QLIKE loss is higher than over the full sample.
+:::
+:::
+
+### Column {width=62%}
+
+```{python}
+#| title: "Realized volatility and two forecasts of it (annualized %, by forecast origin)"
+fig = go.Figure([
+    du.line(fc.index, fc["rv21_fwd"], "rv21_fwd", width=1.2),
+    du.line(fc.index, fc["f_vix"], "f_vix", width=1.2),
+    du.line(fc.index, fc["f_gjr"], "f_gjr", width=1.2),
+])
+du.label_episodes(fig)
+du.base_layout(fig, "Volatility (%, annualized)")
+du.show(fig, min_height=380)
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "The five stress episodes, zoomed (shaded: the episode; QLIKE loss ÷ random walk over the episode, lower is better)"
+panels = []
+for e in EPS:
+    w = fc.loc[e["lo"]:e["hi"]]
+    fig = go.Figure([du.line(w.index, w[k], k, width=1.4) for k in ["f_vix", "f_gjr", "rv21_fwd"]])
+    du.add_shading(fig, [(e["start"], e["end"])])
+    du.mini_layout(fig)
+    r = sub.loc[e["key"]]
+    panels.append(dict(fig=fig, title=e["title"], sub=e["period"], stats=[
+        (du.MODEL_COLORS["f_vix"], f"VIX {du.fmt(r['ratio_qlike_f_vix'], 3)}"),
+        (du.MODEL_COLORS["f_gjr"], f"GJR {du.fmt(r['ratio_qlike_f_gjr'], 3)}"),
+    ]))
+du.multiples(panels)
+```
+
+# Data
+
+## Row {height="max-content"}
+
+### Column {width=62%}
+
+```{python}
+#| title: "Raw series: the S&P 500 and the VIX, with NBER recessions"
+fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08,
+                    subplot_titles=("S&P 500 index, close (log scale)", "VIX (index points)"))
+fig.add_trace(du.scatter(panel.index, panel["spx_close"], mode="lines", name="S&P 500",
+                         line=dict(color=du.INK_2, width=1.2), hovertemplate="%{y:,.0f}"), 1, 1)
+fig.add_trace(du.line(panel.index, panel["vix"], "f_vix", name="VIX", width=1.1), 2, 1)
+# Log scale with a few round ticks (Plotly's default labels every minor tick).
+fig.update_yaxes(type="log", tickvals=[300, 500, 1000, 2000, 3000, 5000, 8000],
+                 tickformat=",d", row=1, col=1)
+du.add_shading(fig, recessions, "NBER recession")
+du.base_layout(fig)
+fig.update_layout(showlegend=False)
+fig.update_annotations(font=dict(color=du.INK_2, size=12))
+du.show(fig, min_height=520)
+```
+
+### Column {width=38%}
+
+```{python}
+#| title: "The VIX sits to the right of realized volatility"
+# Distribution of the two series over the full daily sample. The dashed lines
+# are the sample means from the summary-statistics table (same sample).
+ss = du.load_table("tab_summary_stats")
+fig = go.Figure()
+for col, key, name, side in [("rv21_fwd", "rv21_fwd", "Realized vol., next 21 days", "top left"),
+                             ("vix", "f_vix", "VIX", "top right")]:
+    fig.add_trace(go.Histogram(
+        x=du.vals(panel[col].dropna()), name=name, histnorm="percent",
+        xbins=dict(start=0, end=90, size=1.5), opacity=0.55,
+        marker=dict(color=du.MODEL_COLORS[key], line=dict(width=0)),
+        hovertemplate=f"{name}<br>%{{x}}: %{{y:.1f}}% of days<extra></extra>"))
+    mean = ss.loc[col, "Mean"]
+    fig.add_vline(x=mean, line=dict(color=du.MODEL_COLORS[key], width=1.5, dash="dash"),
+                  annotation_text=f"mean {du.fmt(mean, 1)}", annotation_position=side,
+                  annotation_font=dict(color=du.INK_2, size=11))
+du.base_layout(fig, "Share of days (%)", hover="closest")
+fig.update_layout(barmode="overlay", bargap=0.02)
+fig.update_xaxes(range=[0, 70], title="Volatility (%, annualized) / VIX points", showspikes=False)
+du.show(fig, min_height=520)
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Transformed series: returns, realized volatility and the VIX's premium"
+fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.07,
+                    subplot_titles=("Daily log return (%)",
+                                    "Realized volatility over the next 21 trading days vs the VIX (%, annualized)",
+                                    "VIX minus next-21-day realized volatility (points)"))
+fig.add_trace(du.scatter(panel.index, panel["ret"], mode="lines", name="Log return",
+                         line=dict(color=du.INK_2, width=0.6), hovertemplate="%{y:.2f}"), 1, 1)
+fig.add_trace(du.line(panel.index, panel["rv21_fwd"], "rv21_fwd", width=1.1), 2, 1)
+fig.add_trace(du.line(panel.index, panel["vix"], "f_vix", name="VIX", width=1.1), 2, 1)
+fig.add_trace(du.scatter(panel.index, panel["iv_rv_spread"], mode="lines", name="VIX − realized",
+                         line=dict(color=du.MODEL_COLORS["f_vix_adj"], width=0.9), hovertemplate="%{y:.2f}"), 3, 1)
+fig.add_hline(y=0, line=dict(color=du.INK_MUTED, width=1), row=3, col=1)
+du.add_shading(fig, recessions, "NBER recession")
+du.base_layout(fig)
+fig.update_annotations(font=dict(color=du.INK_2, size=12))
+du.show(fig, min_height=640)
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Summary statistics"
+ss = du.load_table("tab_summary_stats").drop(columns="Series")
+out = pd.DataFrame(index=[du.SERIES_LABELS.get(i, i) for i in ss.index])
+out["N"] = [f"{int(n):,}" for n in ss["N"]]
+for c in ["Mean", "SD", "Min", "Median", "Max", "Skew", "Ex. kurt."]:
+    out[c] = [du.fmt(v, 2) for v in ss[c]]
+out["ρ(1)"] = [du.fmt(v, 3) for v in ss["rho1"]]
+out["ADF stat."] = [du.fmt(v, 2) for v in ss["ADF stat"]]
+out["ADF p"] = [du.fmt_p(v) for v in ss["ADF p"]]
+du.html_table(out, pvals=("ADF p",), note=(
+    f"Sample {M['sampleStart']} to {M['sampleEnd']}. Realized volatility is the annualized "
+    "standard deviation of daily log returns over 21 trading days. ρ(1): first-order "
+    "autocorrelation. ADF: augmented Dickey–Fuller unit-root test (H₀: unit root); badges mark "
+    "p below 0.01 (filled), 0.05 (outline) and 0.10 (dashed)."))
+```
+
+# Models
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Initial estimation window (first 2,500 trading days): mean specification by model"
+init = du.load_table("tab_garch_initial")
+rows = {}
+for key, r in init.iterrows():
+    model, mean = key.split("_")
+    se = lambda c: f" ({du.fmt(r['se_' + c], 3)})" if pd.notna(r.get("se_" + c)) else ""
+    rows[(du.GARCH_NAMES[model], du.MEAN_NAMES[mean] + (" ✓" if mean == "ar1" else ""))] = {
+        "φ₁ (AR)": du.fmt(r["ret[1]"], 3) + se("ret[1]") if pd.notna(r["ret[1]"]) else "",
+        "ω": du.fmt(r["omega"], 4),
+        "α": du.fmt(r["alpha[1]"], 3) + se("alpha[1]"),
+        "β": du.fmt(r["beta[1]"], 3) + se("beta[1]"),
+        "γ": du.fmt(r["gamma[1]"], 3) + se("gamma[1]") if pd.notna(r["gamma[1]"]) else "",
+        "Log-lik.": du.fmt(r["loglik"], 1),
+        "BIC": du.fmt(r["bic"], 1),
+        "Ljung–Box p (z)": du.fmt_p(r["lb_z_p"]),
+        "Ljung–Box p (z²)": du.fmt_p(r["lb_z2_p"]),
+    }
+out = pd.DataFrame(rows).T
+out.index = [f"{m} · {mean}" for m, mean in out.index]
+du.html_table(out, pvals=("Ljung–Box p (z)", "Ljung–Box p (z²)"), note=(
+    "Standard errors in parentheses. ✓ = the AR(1) mean used for all forecasts: it has the "
+    "lowest BIC for each model and removes the return autocorrelation the constant mean leaves "
+    "(Ljung–Box on standardized residuals z; a badge means autocorrelation remains). EGARCH's "
+    "α and γ are the size and sign terms of its log-variance equation, not comparable to "
+    "GARCH's. Normal innovations, returns in %."))
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Volatility persistence at each re-estimation"
+fig = go.Figure()
+# Persistence is defined differently for each model; the definition goes in
+# the legend name.
+for model, key, rule in [("garch", "f_garch", "α+β"), ("gjr", "f_gjr", "α+β+γ/2"),
+                         ("egarch", "f_egarch", "β")]:
+    fits = du.load_fit_log(model)
+    fig.add_trace(du.line(fits.index, du.persistence(fits, model).round(4), key,
+                          name=f"{du.GARCH_NAMES[model].split('(')[0]}: {rule}", hover_fmt=".3f"))
+du.add_shading(fig, recessions, within=(fc.index[0], fc.index[-1]))
+du.base_layout(fig, "Persistence")
+fig.update_layout(margin=dict(t=72))  # narrow card: legend wraps
+du.show(fig, min_height=360)
+```
+
+```{python}
+#| title: "AR(1) mean coefficient φ₁"
+fig = go.Figure()
+for model, key in [("garch", "f_garch"), ("gjr", "f_gjr"), ("egarch", "f_egarch")]:
+    fits = du.load_fit_log(model)
+    fig.add_trace(du.line(fits.index, fits["ret[1]"].round(4), key, hover_fmt=".3f"))
+du.add_shading(fig, recessions, within=(fc.index[0], fc.index[-1]))
+du.base_layout(fig, "φ₁")
+fig.update_layout(margin=dict(t=72))  # narrow card: legend wraps
+fig.add_hline(y=0, line=dict(color=du.INK_MUTED, width=1))
+du.show(fig, min_height=360)
+```
+
+```{python}
+#| title: "HAR-RV coefficients"
+har = du.load_har_log()
+fig = go.Figure()
+# Daily, weekly, monthly: an ordered set, so one hue from light to dark.
+for col, name, color in [("bd", "β daily", "#f0a6c4"), ("bw", "β weekly", du.MODEL_COLORS["f_comb_eq"]),
+                         ("bm", "β monthly", "#a8325f")]:
+    fig.add_trace(du.scatter(har.index, har[col].round(4), mode="lines", name=name,
+                             line=dict(color=color, width=1.5), hovertemplate="%{y:.3f}"))
+du.add_shading(fig, recessions, within=(har.index[0], har.index[-1]))
+du.base_layout(fig, "Coefficient")
+fig.update_layout(margin=dict(t=72))  # narrow card: legend wraps
+fig.add_hline(y=0, line=dict(color=du.INK_MUTED, width=1))
+du.show(fig, min_height=360)
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Stability and convergence of the rolling fits"
+paths = du.load_table("tab_garch_paths")
+out = pd.DataFrame({
+    du.GARCH_NAMES[m]: {
+        "Fits (rolling)": f"{int(paths.loc[m, 'n_fits']):,}",
+        "Not converged": f"{int(paths.loc[m, 'n_nonconv'])}",
+        "Persistence, median": du.fmt(paths.loc[m, "persist_med"], 3),
+        "Persistence, 5th–95th pct.": f"{du.fmt(paths.loc[m, 'persist_p05'], 3)} – {du.fmt(paths.loc[m, 'persist_p95'], 3)}",
+        "Median |Δ persistence| between refits": du.fmt(paths.loc[m, "persist_absdiff_med"], 4),
+        "φ₁, median": du.fmt(paths.loc[m, "phi_med"], 3),
+        "Share of fits with φ₁ > 0": f"{paths.loc[m, 'phi_share_pos']:.0%}",
+    } for m in paths.index}).T
+du.html_table(out, note=(
+    f"{M['nFitsAll']} GARCH-family fits in all designs (rolling and expanding windows, AR(1) and "
+    f"constant means); {M['nNonconvTotal']} failed to converge. "))
+```
+
+# Forecasts
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Realized volatility vs each forecast (click a legend entry to show or hide a model; the error panel and zoomed episodes below follow)"
+# Trace order is shared by the main chart and the five zoomed panels (group
+# "fc"), so a legend click on the main chart applies to all of them.
+FC_KEYS = ["f_vix", "f_gjr", "f_garch", "f_egarch", "f_har", "f_rw", "f_comb_eq", "f_comb_w", "rv21_fwd"]
+FC_SHOWN = {"rv21_fwd", "f_vix", "f_gjr", "f_comb_eq"}
+fc_all = fc.join(comb[["f_comb_eq", "f_comb_w"]])
+
+
+def fc_traces(frame: pd.DataFrame, width: float) -> list[go.Scatter]:
+    """One line per forecast in FC_KEYS order; the outcome is drawn last, so
+    it sits on top of the forecasts."""
+    return [du.line(frame.index, frame[k], k, width=width * (1.4 if k == "rv21_fwd" else 1),
+                    visible=True if k in FC_SHOWN else "legendonly") for k in FC_KEYS]
+
+
+fig = go.Figure(fc_traces(fc_all, 1.1))
+du.label_episodes(fig)
+du.base_layout(fig, "Volatility (%, annualized)")
+du.show(fig, min_height=520, group="fc", leader=True)
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Forecast error: forecast minus realized volatility (above 0: the forecast was too high; follows the legend and zoom of the chart above)"
+# Same trace order as the main chart (group "fc"), so legend clicks apply here
+# too; sync_x makes zooming either chart move the other. The realized series
+# minus itself is the zero line, the error of a perfect forecast, so it is
+# stored as two points only.
+err = []
+for k in FC_KEYS:
+    if k == "rv21_fwd":
+        err.append(du.scatter(fc_all.index[[0, -1]], [0, 0], mode="lines", name=du.MODEL_LABELS[k],
+                              line=dict(color=du.MODEL_COLORS[k], width=1.5), hoverinfo="skip"))
+    else:
+        e_k = (fc_all[k] - fc_all["rv21_fwd"]).round(3)
+        err.append(du.line(fc_all.index, e_k, k, width=0.9,
+                           visible=True if k in FC_SHOWN else "legendonly"))
+fig = go.Figure(err)
+du.add_shading(fig, [(e["start"], e["end"]) for e in EPS])
+du.base_layout(fig, "Forecast − realized (pts)")
+fig.update_layout(showlegend=False, margin=dict(t=12))
+du.show(fig, min_height=300, group="fc", sync_x=True)
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Zoomed: the five stress episodes (shaded) with the forecasts selected above"
+panels = []
+for e in EPS:
+    fig = go.Figure(fc_traces(fc_all.loc[e["lo"]:e["hi"]], 1.3))
+    du.add_shading(fig, [(e["start"], e["end"])])
+    du.mini_layout(fig)
+    panels.append(dict(fig=fig, title=e["title"],
+                       sub=f"{e['period']} · {int(sub.loc[e['key'], 'n'])} origins"))
+du.multiples(panels, group="fc")
+```
+
+## Row {height="max-content"}
+
+```{python}
+#| title: "Forecast vs realized volatility, one model per panel (dashed: the 45° line of a perfect forecast; solid: the paper's Mincer–Zarnowitz fit)"
+# Every daily forecast against the volatility that followed. Points to the
+# right of the dashed line are forecasts that were too high. The solid line is
+# realized = a + b · forecast with a and b from the paper's table (tab_mz).
+mz = du.load_table("tab_mz")
+panels = []
+for k in ["f_vix", "f_gjr", "f_garch", "f_egarch", "f_har", "f_rw"]:
+    label = du.MODEL_LABELS[k]
+    a_k, b_k = mz.loc[label, "a"], mz.loc[label, "b"]
+    fig = go.Figure([
+        go.Scattergl(x=du.vals(fc[k]), y=du.vals(fc["rv21_fwd"]), mode="markers", name="Daily forecasts",
+                     marker=dict(size=3, color=du.MODEL_COLORS[k], opacity=0.28, line=dict(width=0)),
+                     hovertemplate=f"{label} %{{x:.1f}} → realized %{{y:.1f}}<extra></extra>"),
+        go.Scatter(x=[0, 90], y=[0, 90], mode="lines", name="45° line (perfect forecast)",
+                   line=dict(color=du.INK_MUTED, width=1, dash="dash"), hoverinfo="skip"),
+        go.Scatter(x=[0, 90], y=[a_k, a_k + 90 * b_k], mode="lines", name="Mincer–Zarnowitz fit",
+                   line=dict(color=du.INK, width=1.5), hoverinfo="skip"),
+    ])
+    du.mini_layout(fig)
+    fig.update_layout(hovermode="closest")
+    fig.update_xaxes(range=[0, 90], tickformat="", nticks=5, showspikes=False,
+                     title=dict(text="forecast", font=dict(size=10)))
+    fig.update_yaxes(range=[0, 90], nticks=5, title=dict(text="realized", font=dict(size=10)))
+    fig.update_layout(margin=dict(l=46, b=38))
+    panels.append(dict(fig=fig, title=label, sub=f"{M['nOOS']} daily forecasts", stats=[
+        (du.MODEL_COLORS[k], f"slope b {du.fmt(b_k, 3)}"),
+        (None, f"R² {du.fmt(mz.loc[label, 'r2'], 3)}"),
+    ]))
+du.multiples(panels, height=260)
+```
+
+## Row {height="max-content"}
+
+::: {.card}
+::: {.note}
+Each point is a forecast made at the close of that day for the annualized volatility of S&P 500 returns over the **next 21 trading days**; the orange line is what that volatility turned out to be. GARCH-family and HAR-RV forecasts use only data up to the forecast date (rolling 2,500-day window, re-estimated every 21 days). The real-time-weight combination starts on `{python} M["combFirst"]`, once three years of past forecasts exist to estimate the weight. The zoomed panels add a few weeks before and after each episode so the run-up and the aftermath are visible.
+:::
+:::
+
+# Evaluation
+
+## Row {.tabset height="max-content"}
+
+### Accuracy
+
+```{python}
+#| title: "Out-of-sample losses, full sample"
+loss = du.load_table("tab_oos_losses")
+out = pd.DataFrame(index=loss.index)
+out["Mean"] = [du.fmt(v, 2) for v in loss["mean_f"]]
+out["Bias"] = [du.fmt(v, 2) for v in loss["bias"]]
+out["MSE"] = [du.fmt(v, 1) for v in loss["mse_k"]]
+out["QLIKE"] = [du.fmt(v, 3) for v in loss["qlike"]]
+out["MSE ÷ RW"] = [du.fmt(v, 3) for v in loss["ratio_mse"]]
+out["QLIKE ÷ RW"] = [du.fmt(v, 3) for v in loss["ratio_qlike"]]
+du.html_table(out, best={"MSE": "min", "QLIKE": "min"}, bars=("MSE ÷ RW", "QLIKE ÷ RW"), note=(
+    f"{M['nOOS']} daily origins, {M['oosStart']} to {M['oosEnd']}. ▸ marks the lowest loss. "
+    "Mean: average forecast; bias: average realized minus forecast (volatility points; negative "
+    "= forecast too high). MSE on variances, in thousands. ÷ RW: ratio to the random walk (last "
+    "21 days' realized volatility); below 1 beats it. QLIKE is the paper's main loss: robust to "
+    "noise in realized volatility, and it penalizes under-prediction more."))
+```
+
+```{python}
+#| title: "QLIKE loss relative to the random walk (lower is better; axis zoomed)"
+r = du.load_table("tab_oos_losses")["ratio_qlike"].sort_values(ascending=False)
+fig = go.Figure()
+# Thin stems from the random-walk line make the distance to the benchmark
+# readable; the dots carry the model colors, the axis carries the names.
+for name, v in r.items():
+    fig.add_trace(go.Scatter(x=[v, 1], y=[name, name], mode="lines", showlegend=False,
+                             line=dict(color=du.INK_MUTED, width=1.5), opacity=0.5, hoverinfo="skip"))
+fig.add_trace(go.Scatter(
+    x=r.values, y=r.index, mode="markers+text", showlegend=False,
+    marker=dict(size=13, color=[du.MODEL_COLORS[LABEL_TO_KEY[n]] for n in r.index],
+                line=dict(color=du.SURFACE, width=2)),
+    text=[du.fmt(v, 3) for v in r.values], textposition="middle left",
+    textfont=dict(color=du.INK_2, family=du.MONO, size=11),
+    hovertemplate="%{y}: %{x:.3f}<extra></extra>"))
+fig.add_vline(x=1, line=dict(color=du.INK_MUTED, width=1, dash="dot"),
+              annotation_text="random walk = 1", annotation_position="top",
+              annotation_font=dict(color=du.INK_MUTED, size=10))
+du.base_layout(fig, hover="closest")
+fig.update_xaxes(range=[0.6, 1.04], showspikes=False, title="QLIKE ratio to random walk")
+fig.update_yaxes(showgrid=False)
+du.show(fig, min_height=380)
+```
+
+### Diebold–Mariano tests
+
+```{python}
+#| title: "Diebold–Mariano statistics: inside the band, no significant difference at 5%"
+dm = du.load_table("tab_dm").iloc[::-1]   # first pair at the top
+fig = go.Figure()
+fig.add_vrect(x0=-1.96, x1=1.96, fillcolor=du.SHADE, line_width=0, layer="below",
+              annotation_text="not significant (|DM| < 1.96)", annotation_position="top",
+              annotation_font=dict(color=du.INK_MUTED, size=10))
+fig.add_vline(x=0, line=dict(color=du.INK_MUTED, width=1))
+fig.add_trace(go.Scatter(x=dm["mse_dm"], y=dm.index, mode="markers", name="MSE",
+                         marker=dict(symbol="circle-open", size=10, color=du.INK_MUTED, line=dict(width=1.5)),
+                         customdata=dm["mse_p"], hovertemplate="%{y}<br>MSE DM %{x:.2f}, p = %{customdata:.3f}<extra></extra>"))
+fig.add_trace(go.Scatter(x=dm["qlike_dm"], y=dm.index, mode="markers", name="QLIKE (main loss)",
+                         marker=dict(size=10, color=du.INK, line=dict(color=du.SURFACE, width=1.5)),
+                         customdata=dm["qlike_p"], hovertemplate="%{y}<br>QLIKE DM %{x:.2f}, p = %{customdata:.3f}<extra></extra>"))
+du.base_layout(fig, hover="closest")
+fig.update_xaxes(title="DM statistic (negative: the first model is more accurate)", showspikes=False,
+                 zeroline=False)
+fig.update_yaxes(showgrid=False)
+du.show(fig, min_height=460)
+```
+
+```{python}
+#| title: "Diebold–Mariano tests of equal accuracy, full sample"
+dm = du.load_table("tab_dm")
+out = pd.DataFrame(index=dm.index)
+out["MSE ratio"] = [du.fmt(v, 3) for v in dm["mse_ratio"]]
+out["MSE DM"] = [du.fmt(v, 2) for v in dm["mse_dm"]]
+out["MSE p"] = [du.fmt_p(v) for v in dm["mse_p"]]
+out["QLIKE ratio"] = [du.fmt(v, 3) for v in dm["qlike_ratio"]]
+out["QLIKE DM"] = [du.fmt(v, 2) for v in dm["qlike_dm"]]
+out["QLIKE p"] = [du.fmt_p(v) for v in dm["qlike_p"]]
+du.html_table(out, pvals=("MSE p", "QLIKE p"), note=(
+    "“A vs B”: ratio = A's mean loss ÷ B's. A negative DM statistic means A is more accurate. "
+    f"Newey–West long-run variance with {M['dmLags']} lags (overlapping 21-day targets), two-sided "
+    "normal p-values. None of the VIX-vs-GARCH-family tests rejects at conventional levels."))
+```
+
+### Cumulative loss
+
+```{python}
+#| title: "Cumulative QLIKE loss of the VIX minus each model (rising = the model is beating the VIX)"
+gap = du.cumulative_loss_gap(RETURN_BASED).round(3)
+fig = go.Figure([du.line(gap.index, gap[k], k, hover_fmt=".2f") for k in gap.columns])
+du.label_episodes(fig)
+fig.add_hline(y=0, line=dict(color=du.INK_MUTED, width=1))
+du.base_layout(fig, "Σ (VIX loss − model loss)")
+main = du.show(fig, min_height=440, group="cum", leader=True)
+
+# The same running sums inside each episode window, re-based to zero at the
+# window start: the slope inside the shaded span shows who won that episode.
+panels = []
+for e in EPS:
+    g = gap.loc[e["lo"]:e["hi"]]
+    g = g - g.iloc[0]
+    f = go.Figure([du.line(g.index, g[k], k, hover_fmt=".2f") for k in g.columns])
+    du.add_shading(f, [(e["start"], e["end"])])
+    f.add_hline(y=0, line=dict(color=du.INK_MUTED, width=1))
+    du.mini_layout(f)
+    panels.append(dict(fig=f, title=e["title"], sub=f"{e['period']} · re-based to 0"))
+HTML(main.data + '<div style="height:0.9rem"></div>' + du.multiples(panels, group="cum").data)
+```
+
+### Bias & encompassing
+
+```{python}
+#| title: "Mincer–Zarnowitz slope b with 95% interval (an unbiased forecast has b = 1)"
+mz = du.load_table("tab_mz").iloc[::-1]
+fig = go.Figure()
+fig.add_vline(x=1, line=dict(color=du.INK_MUTED, width=1, dash="dot"),
+              annotation_text="b = 1", annotation_position="top",
+              annotation_font=dict(color=du.INK_MUTED, size=10))
+fig.add_trace(go.Scatter(
+    x=mz["b"], y=mz.index, mode="markers", showlegend=False,
+    error_x=dict(type="data", array=1.96 * mz["se_b"], color=du.INK_MUTED, thickness=1.5, width=0),
+    marker=dict(size=12, color=[du.MODEL_COLORS[LABEL_TO_KEY[n]] for n in mz.index],
+                line=dict(color=du.SURFACE, width=2)),
+    customdata=np.c_[mz["se_b"], mz["r2"]],
+    hovertemplate="%{y}<br>b = %{x:.3f} (se %{customdata[0]:.3f}), R² = %{customdata[1]:.3f}<extra></extra>"))
+du.base_layout(fig, hover="closest")
+fig.update_xaxes(title="Slope b in realized = a + b · forecast (± 1.96 Newey–West se)", showspikes=False)
+fig.update_yaxes(showgrid=False)
+du.show(fig, min_height=420)
+```
+
+```{python}
+#| title: "Mincer–Zarnowitz and encompassing regressions"
+mz = du.load_table("tab_mz")
+out = pd.DataFrame(index=mz.index)
+out["a"] = [f"{du.fmt(a, 2)} ({du.fmt(s, 2)})" for a, s in zip(mz["a"], mz["se_a"])]
+out["b"] = [f"{du.fmt(b, 3)} ({du.fmt(s, 3)})" for b, s in zip(mz["b"], mz["se_b"])]
+out["R²"] = [du.fmt(v, 3) for v in mz["r2"]]
+out["Wald (a=0, b=1)"] = [du.fmt(v, 1) for v in mz["wald"]]
+out["Wald p"] = [du.fmt_p(v) for v in mz["wald_p"]]
+t_mz = du.html_table(out, best={"R²": "max"}, pvals=("Wald p",), note=(
+    "Newey–West standard errors (21 lags) in parentheses. An unbiased, efficient forecast has "
+    "a = 0 and b = 1. The VIX has the highest R² but a slope below one: it overshoots."))
+
+enc = du.load_table("tab_encompassing")
+out = pd.DataFrame(index=enc.index)
+out["b_VIX"] = [f"{du.fmt(b, 3)} ({du.fmt(s, 3)})" for b, s in zip(enc["b_vix"], enc["se_vix"])]
+out["p (b_VIX = 0)"] = [du.fmt_p(v) for v in enc["p_bvix0"]]
+out["b_model"] = [f"{du.fmt(b, 3)} ({du.fmt(s, 3)})" for b, s in zip(enc["b_f"], enc["se_f"])]
+out["p (b_model = 0)"] = [du.fmt_p(v) for v in enc["p_bf0"]]
+out["R²"] = [du.fmt(v, 3) for v in enc["r2"]]
+t_enc = du.html_table(out, pvals=("p (b_VIX = 0)", "p (b_model = 0)"), note=(
+    "If b_model ≠ 0, the model carries information the VIX lacks. All three GARCH-family models "
+    "do (GJR-GARCH most strongly); the random walk and HAR-RV do not. The VIX is significant in "
+    "every regression. Newey–West standard errors (21 lags) in parentheses."))
+
+du.stack(t_mz, t_enc, titles=("Mincer–Zarnowitz: realized = a + b · forecast",
+                              "Encompassing: realized = a + b_VIX · VIX + b_model · model"))
+```
+
+### Subsamples
+
+```{python}
+#| title: "QLIKE loss ÷ random walk by period and episode (▸ = lowest in the row)"
+cols = ["f_vix", "f_garch", "f_gjr", "f_egarch", "f_har"]
+z = sub[[f"ratio_qlike_{c}" for c in cols]].to_numpy()
+rows_lbl = [i.replace("--", "–") for i in sub.index]
+cols_lbl = ["VIX", "GARCH", "GJR", "EGARCH", "HAR"]
+# One neutral ramp (no hue: every hue here already names a model). Lighter
+# cells = higher loss relative to the random walk.
+fig = go.Figure(go.Heatmap(
+    z=z, x=cols_lbl, y=rows_lbl, colorscale=[[0, du.SURFACE_2], [1, "#7f8a99"]],
+    xgap=2, ygap=2, colorbar=dict(title=dict(text="÷ RW", font=dict(color=du.INK_2)),
+                                  tickfont=dict(color=du.INK_2), thickness=10, outlinewidth=0),
+    hovertemplate="%{y}<br>%{x}: %{z:.3f}<extra></extra>"))
+zmin, zmax = np.nanmin(z), np.nanmax(z)
+for i, row in enumerate(z):
+    j_best = int(np.nanargmin(row))
+    for j, v in enumerate(row):
+        fig.add_annotation(x=cols_lbl[j], y=rows_lbl[i], showarrow=False,
+                           text=("▸ " if j == j_best else "") + du.fmt(v, 3),
+                           font=dict(family=du.MONO, size=11,
+                                     # dark ink on the lightest cells, so text keeps its contrast
+                                     color=du.TOKENS["surface-0"] if (v - zmin) / (zmax - zmin) > 0.6
+                                     else du.INK if j == j_best else du.INK_2))
+du.base_layout(fig, hover="closest")
+fig.update_yaxes(autorange="reversed", showgrid=False)
+fig.update_xaxes(side="top", showgrid=False, showspikes=False, tickangle=0)
+fig.update_layout(margin=dict(l=190, t=40))
+du.show(fig, min_height=440)
+```
+
+```{python}
+#| title: "Tables: losses and Diebold–Mariano tests by period"
+ratios = pd.DataFrame(index=rows_lbl)
+ratios["Origins"] = [f"{int(n):,}" for n in sub["n"]]
+ratios["Mean realized"] = [du.fmt(v, 1) for v in sub["mean_rv"]]
+ratios["Mean VIX"] = [du.fmt(v, 1) for v in sub["mean_vix"]]
+for c in cols:
+    ratios[du.MODEL_LABELS[c]] = [du.fmt(v, 3) for v in sub[f"ratio_qlike_{c}"]]
+
+# DM statistics VIX vs each model by long period (the CSV stores the statistic;
+# the p-value is the same two-sided normal p the paper uses).
+sdm = du.load_table("tab_subsample_dm").iloc[:, 0]
+dmt = pd.DataFrame(index=[p.replace("--", "–") for p in du.SUBSAMPLES])
+for c in RETURN_BASED:
+    cells = []
+    for p in du.SUBSAMPLES:
+        stat = sdm[f"{p}|qlike|{c}"]
+        pval = 2 * stats.norm.sf(abs(stat))
+        mark = "***" if pval < 0.01 else "**" if pval < 0.05 else "*" if pval < 0.10 else ""
+        cells.append(du.fmt(stat, 2) + mark)
+    dmt[du.MODEL_LABELS[c]] = cells
+
+du.stack(
+    du.html_table(ratios, note=(
+        "Periods by forecast origin; the first three rows split the sample, the rest are stress "
+        "episodes fixed before any result was computed. Ratios below 1 beat the random walk.")),
+    du.html_table(dmt, note=(
+        "Negative: the VIX is more accurate in that period. * 10%, ** 5%, *** 1%. Only the three "
+        "long periods are tested: a few weeks hold too few independent 21-day windows.")),
+    titles=("QLIKE loss relative to the random walk",
+            "Diebold–Mariano statistic, VIX vs each model (QLIKE)"))
+```
+
+### Combination
+
+```{python}
+#| title: "Real-time weight on the VIX in the VIX + GJR-GARCH combination"
+w = comb["w_vix"].dropna()
+fig = go.Figure(du.scatter(w.index, w.values, mode="lines", name="Weight on the VIX",
+                           line=dict(color=du.MODEL_COLORS["f_vix"], width=1.3),
+                           fill="tozeroy", fillcolor="rgba(57, 135, 229, 0.12)",
+                           hovertemplate="%{y:.2f}"))
+for label, (a, b) in du.SUBSAMPLES.items():
+    seg = w.loc[a:b]
+    fig.add_trace(go.Scatter(x=[seg.index[0], seg.index[-1]], y=[seg.mean()] * 2, mode="lines",
+                             line=dict(color=du.INK, width=2, dash="dash"), showlegend=False,
+                             hovertemplate=f"{label.replace('--', '–')} mean: %{{y:.2f}}<extra></extra>"))
+    fig.add_annotation(x=seg.index[len(seg) // 2], y=seg.mean(), text=f"mean {seg.mean():.2f}",
+                       showarrow=False, yshift=12, font=dict(color=du.INK, size=11))
+fig.add_hline(y=0.5, line=dict(color=du.INK_MUTED, width=1, dash="dot"),
+              annotation_text="equal weights", annotation_position="top left",
+              annotation_font=dict(color=du.INK_MUTED, size=10))
+du.base_layout(fig, "Weight on the VIX (0–1)")
+fig.update_yaxes(range=[0, 1])
+fig.update_layout(showlegend=False)
+du.show(fig, min_height=420)
+```
+
+```{python}
+#| title: "Combinations vs the VIX and GJR-GARCH (QLIKE)"
+ct = du.load_table("tab_combination")
+out = pd.DataFrame(index=[du.MODEL_LABELS[i] for i in ct.index])
+out["QLIKE"] = [du.fmt(v, 3) for v in ct["qlike"]]
+out["÷ VIX"] = [du.fmt(v, 3) for v in ct["ratio_qlike_to_vix"]]
+out["p vs VIX"] = [du.fmt_p(v) for v in ct["p_qlike_vs_f_vix"]]
+out["÷ GJR"] = [du.fmt(v, 3) for v in ct["ratio_qlike_to_gjr"]]
+out["p vs GJR"] = [du.fmt_p(v) for v in ct["p_qlike_vs_f_gjr"]]
+du.html_table(out, best={"QLIKE": "min"}, bars=("÷ VIX",), pvals=("p vs VIX", "p vs GJR"), note=(
+    f"Combination sample: {M['combN']} origins from {M['combFirst']}. ÷: ratio of QLIKE losses; "
+    "p: Diebold–Mariano test of equal accuracy. Real-time weight: least squares on the "
+    f"{M['combWindow']} most recent origins whose outcome is known, kept in [0, 1]. Encompassing "
+    "regression: the same window, unrestricted coefficients."))
+```
+
+# About
+
+## Row {height="max-content"}
+
+::: {.card title="How every number on this dashboard is produced"}
+Four Python scripts, run in order, turn the public data into every table, figure and number in the paper.
+
+```{=html}
+<ol class="pipeline">
+  <li class="pipe-step pipe-data"><span class="pipe-kicker">Data</span>
+    <span class="pipe-name">Public sources</span>
+    <span class="pipe-what"><code>VIXCLS</code> (Cboe via FRED) · <code>^GSPC</code> (Yahoo Finance) · <code>USREC</code> (FRED)</span></li>
+  <li class="pipe-step"><span class="pipe-kicker">Step 1</span>
+    <span class="pipe-name"><code>01_data_memo.py</code></span>
+    <span class="pipe-what">Daily panel: returns, realized volatility, summary statistics</span></li>
+  <li class="pipe-step"><span class="pipe-kicker">Step 2</span>
+    <span class="pipe-name"><code>02_forecasts.py</code></span>
+    <span class="pipe-what">Rolling GARCH, GJR-GARCH, EGARCH and HAR-RV forecasts, plus the VIX and random walk</span></li>
+  <li class="pipe-step"><span class="pipe-kicker">Step 3</span>
+    <span class="pipe-name"><code>03_evaluation.py</code></span>
+    <span class="pipe-what">Losses, Diebold–Mariano, Mincer–Zarnowitz, encompassing, subsamples</span></li>
+  <li class="pipe-step"><span class="pipe-kicker">Step 5</span>
+    <span class="pipe-name"><code>05_combination.py</code></span>
+    <span class="pipe-what">VIX + GJR-GARCH combinations</span></li>
+  <li class="pipe-step pipe-out"><span class="pipe-kicker">Outputs</span>
+    <span class="pipe-name">Paper and this dashboard</span>
+    <span class="pipe-what">Both read the same tables and LaTeX number files; nothing is re-estimated here</span></li>
+</ol>
+```
+:::
+
+## Row {height="max-content"}
+
+::: {.card title="About this dashboard"}
+**Project.** *Does the VIX forecast stock-market volatility better than GARCH or HAR-RV models?* Research project for ECON 5371, University of Texas at El Paso, Fall 2026. Author: All Diaz. Code, data and paper: [github.com/addm1998/vix-rv-forecasting-pub](https://github.com/addm1998/vix-rv-forecasting-pub).
+
+**Data.** VIX daily close (`VIXCLS`, Cboe via FRED); S&P 500 daily close (`^GSPC`, via Yahoo Finance); NBER recession indicator (`USREC`, FRED). Sample `{python} M["sampleStart"]` to `{python} M["sampleEnd"]`, retrieved `{python} M["retrievedDate"]`.
+
+**Method.** Target: annualized realized volatility of S&P 500 daily log returns over the next 21 trading days. Forecasts: the VIX; a random walk (last 21 days' realized volatility); GARCH(1,1), GJR-GARCH(1,1) and EGARCH(1,1) with an AR(1) mean and normal innovations; HAR-RV. Models are re-estimated every 21 trading days on a rolling 2,500-day window and use only data available at the forecast date. Evaluation: MSE and QLIKE losses on variances, Diebold–Mariano tests, Mincer–Zarnowitz and encompassing regressions (Newey–West standard errors), subsample and stress-episode comparisons, and real-time combinations of the VIX and GJR-GARCH.
+
+**How this page is built.** The dashboard only reads files written by the project's Python scripts (`code/01_data_memo.py` to `code/05_combination.py`); it estimates nothing. Headline numbers are read from the same LaTeX macro files the paper uses, so the two cannot disagree. To rebuild it, follow the README's replication steps, then run `quarto render dashboard/` from the repository root.
+
+**AI use.** The dashboard code and captions were drafted with Claude (Anthropic) and reviewed by the author.
+:::

@@ -1,0 +1,6 @@
+check,value,passed
+max |panel ret - S&P-calendar ret| on panel dates,5.00e-07,True
+max |panel rv21_fwd - recomputed target|,5.00e-07,True
+max |rv21_fwd(t) - rv21_trail(t+21)|,0.00e+00,True
+"S&P 500 days missing from panel, first origin to last target day",0,True
+VIX and rv21_fwd in the same units (annualized %); conversion factor,1,True

@@ -1,0 +1,22 @@
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+ & \multicolumn{3}{c}{MSE (variance)} & \multicolumn{3}{c}{QLIKE} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Comparison (A vs.\ B) & Loss ratio A/B & DM & $p$ & Loss ratio A/B & DM & $p$ \\
+\midrule
+VIX vs.\ Random walk & 0.689 & $-$1.47 & 0.142 & 0.674 & $-$3.69 & $<$0.001 \\
+GARCH(1,1) vs.\ Random walk & 0.717 & $-$1.50 & 0.134 & 0.676 & $-$4.83 & $<$0.001 \\
+GJR-GARCH(1,1) vs.\ Random walk & 0.697 & $-$1.68 & 0.094 & 0.670 & $-$5.13 & $<$0.001 \\
+EGARCH(1,1) vs.\ Random walk & 0.691 & $-$1.41 & 0.159 & 0.714 & $-$4.47 & $<$0.001 \\
+HAR-RV vs.\ Random walk & 0.730 & $-$1.33 & 0.183 & 0.756 & $-$3.21 & 0.001 \\
+\addlinespace
+VIX vs.\ GARCH(1,1) & 0.961 & $-$0.63 & 0.531 & 0.998 & $-$0.04 & 0.965 \\
+VIX vs.\ GJR-GARCH(1,1) & 0.989 & $-$0.11 & 0.909 & 1.006 & 0.09 & 0.929 \\
+VIX vs.\ EGARCH(1,1) & 0.997 & $-$0.04 & 0.966 & 0.943 & $-$0.78 & 0.434 \\
+VIX vs.\ HAR-RV & 0.944 & $-$1.13 & 0.257 & 0.892 & $-$1.99 & 0.046 \\
+\addlinespace
+GJR-GARCH(1,1) vs.\ GARCH(1,1) & 0.972 & $-$0.57 & 0.571 & 0.991 & $-$0.37 & 0.715 \\
+EGARCH(1,1) vs.\ GARCH(1,1) & 0.964 & $-$0.38 & 0.701 & 1.057 & 1.18 & 0.238 \\
+GJR-GARCH(1,1) vs.\ HAR-RV & 0.955 & $-$0.55 & 0.583 & 0.886 & $-$3.12 & 0.002 \\
+\bottomrule
+\end{tabular}

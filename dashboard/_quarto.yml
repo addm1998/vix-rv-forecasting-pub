@@ -1,0 +1,40 @@
+# Quarto project for the dashboard. Render from the repository root with
+#   quarto render dashboard/
+# and deploy with
+#   quarto publish gh-pages dashboard/
+project:
+  type: default
+  output-dir: _site
+  # Render ONLY the dashboard: any other file placed in this folder (notes,
+  # plans, drafts) is never turned into a page or published.
+  render:
+    - index.qmd
+
+execute:
+  # Always re-run the Python cells, so the dashboard reflects the CSVs as they
+  # are now (freezing would keep showing old numbers after a pipeline re-run).
+  freeze: false
+  echo: false
+  warning: false
+
+# Show only each cell's LAST expression. Dashboards default to showing every
+# top-level expression, which would display every intermediate figure
+# (e.g. the figure returned by fig.update_layout) as a separate card.
+ipynb-shell-interactivity: last_expr
+
+format:
+  dashboard:
+    # Pages scroll, so each page can hold several charts at a readable size
+    # (Quarto 1.11 ignores a per-page `scrolling` attribute, so it is set here
+    # for the whole dashboard). Charts get their height from dashboard_utils.show.
+    scrolling: true
+    theme: [darkly, styles.scss]
+    # Plotly.js (the version plotly==7.2.0 expects), loaded once; charts are
+    # drawn when their card becomes visible (plotly-defer.html).
+    include-in-header:
+      text: <script src="https://cdn.plot.ly/plotly-4.1.1.min.js" charset="utf-8"></script>
+    include-after-body: plotly-defer.html
+    nav-buttons:
+      - icon: github
+        href: https://github.com/addm1998/vix-rv-forecasting-pub
+        aria-label: GitHub repository

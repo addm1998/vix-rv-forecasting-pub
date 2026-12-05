@@ -1,0 +1,12 @@
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+ & \multicolumn{2}{c}{Ratio to random walk} & \multicolumn{2}{c}{DM (QLIKE) vs.\ VIX} & \multicolumn{2}{c}{DM (QLIKE) vs.\ rolling} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Expanding-window model & MSE (var.) & QLIKE & DM & $p$ & DM & $p$ \\
+\midrule
+GARCH(1,1) & 0.763 & 0.677 & 0.06 & 0.951 & 0.09 & 0.930 \\
+GJR-GARCH(1,1) & 0.713 & 0.650 & $-$0.57 & 0.570 & $-$1.74 & 0.081 \\
+EGARCH(1,1) & 0.676 & 0.669 & $-$0.11 & 0.915 & $-$3.65 & $<$0.001 \\
+HAR-RV & 0.760 & 0.699 & 0.67 & 0.500 & $-$4.00 & $<$0.001 \\
+\bottomrule
+\end{tabular}

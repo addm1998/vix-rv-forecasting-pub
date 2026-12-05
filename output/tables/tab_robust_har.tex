@@ -1,0 +1,11 @@
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+ & & \multicolumn{2}{c}{Ratio to random walk} & \multicolumn{2}{c}{DM (QLIKE) vs.\ VIX} & \multicolumn{2}{c}{DM (QLIKE) vs.\ GJR} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+HAR-RV estimated on & Bias & QLIKE & MSE (var.) & DM & $p$ & DM & $p$ \\
+\midrule
+Variances, rolling window (main) & $-$1.42 & 0.756 & 0.730 & 1.99 & 0.046 & 3.12 & 0.002 \\
+Variances, expanding window & $-$0.87 & 0.699 & 0.760 & 0.67 & 0.500 & 1.19 & 0.236 \\
+Volatilities, rolling window (post hoc) & 0.19 & 0.770 & 0.709 & 1.39 & 0.164 & 3.07 & 0.002 \\
+\bottomrule
+\end{tabular}

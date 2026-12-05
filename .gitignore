@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+# OS
+.DS_Store
+# Quarto
+dashboard/_site/
+dashboard/.quarto/
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.bbl
+*.blg
+*.tmp

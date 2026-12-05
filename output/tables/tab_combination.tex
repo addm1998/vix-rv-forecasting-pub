@@ -1,0 +1,15 @@
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+ & & \multicolumn{2}{c}{Ratio to random walk} & \multicolumn{2}{c}{DM (QLIKE) vs.} & \multicolumn{2}{c}{DM (MSE, var.) vs.} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Forecast & Bias & QLIKE & MSE (var.) & VIX & GJR-GARCH & VIX & GJR-GARCH \\
+\midrule
+VIX & $-$3.63 & 0.687 & 0.689 &  & $0.22$ &  & $-0.18$ \\
+GJR-GARCH(1,1) & $-$1.04 & 0.676 & 0.702 & $-0.22$ &  & $0.18$ &  \\
+HAR-RV & $-$1.95 & 0.743 & 0.728 & $1.36$ & $2.37^{**}$ & $1.05$ & $0.41$ \\
+\addlinespace
+Equal weights (A) & $-$2.33 & 0.631 & 0.658 & $-2.76^{***}$ & $-1.50$ & $-1.10$ & $-0.94$ \\
+Real-time weight (B) & $-$1.76 & 0.635 & 0.662 & $-1.82^{*}$ & $-1.55$ & $-0.64$ & $-0.77$ \\
+Real-time regression (C) & $-$0.30 & 0.716 & 0.962 & $0.38$ & $0.89$ & $1.83^{*}$ & $1.76^{*}$ \\
+\bottomrule
+\end{tabular}
